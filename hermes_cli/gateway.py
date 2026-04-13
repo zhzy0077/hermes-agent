@@ -1878,6 +1878,32 @@ _PLATFORMS = [
         "token_var": "WEIXIN_ACCOUNT_ID",
     },
     {
+        "key": "qqbot",
+        "label": "QQ Bot",
+        "emoji": "🐧",
+        "token_var": "QQBOT_APP_ID",
+        "setup_instructions": [
+            "1. Go to the Tencent QQ Open Platform and create a QQ Bot application",
+            "2. Copy the App ID and Client Secret from the bot credentials page",
+            "3. Enable the message event permissions your bot needs",
+            "4. Add the bot to the QQ surface you want to use",
+            "5. Restrict access with QQBOT_ALLOWED_USERS for production use",
+        ],
+        "vars": [
+            {"name": "QQBOT_APP_ID", "prompt": "App ID", "password": False,
+             "help": "The App ID from your QQ Bot application."},
+            {"name": "QQBOT_CLIENT_SECRET", "prompt": "Client Secret", "password": True,
+             "help": "The Client Secret from your QQ Bot application."},
+            {"name": "QQBOT_ALLOWED_USERS", "prompt": "Allowed user IDs (comma-separated, or empty)", "password": False,
+             "is_allowlist": True,
+             "help": "Restrict which QQ users can interact with the bot."},
+            {"name": "QQBOT_HOME_CHANNEL", "prompt": "Home chat ID (optional, use typed format like c2c:<id> or group:<id>)", "password": False,
+             "help": "Typed QQ target for cron results and notifications."},
+            {"name": "QQBOT_MARKDOWN_SUPPORT", "prompt": "Enable QQ markdown rendering? (true/false, default: true)", "password": False,
+             "help": "Set false if your QQ surface renders markdown unreliably."},
+        ],
+    },
+    {
         "key": "bluebubbles",
         "label": "BlueBubbles (iMessage)",
         "emoji": "💬",
@@ -1954,6 +1980,13 @@ def _platform_status(platform: dict) -> str:
         if val and token:
             return "configured"
         if val or token:
+            return "partially configured"
+        return "not configured"
+    if platform.get("key") == "qqbot":
+        secret = get_env_value("QQBOT_CLIENT_SECRET")
+        if val and secret:
+            return "configured"
+        if val or secret:
             return "partially configured"
         return "not configured"
     if val:
@@ -2117,6 +2150,12 @@ def _setup_dingtalk():
     """Configure DingTalk via the standard platform setup."""
     dingtalk_platform = next(p for p in _PLATFORMS if p["key"] == "dingtalk")
     _setup_standard_platform(dingtalk_platform)
+
+
+def _setup_qqbot():
+    """Configure QQ Bot via the standard platform setup."""
+    qqbot_platform = next(p for p in _PLATFORMS if p["key"] == "qqbot")
+    _setup_standard_platform(qqbot_platform)
 
 
 def _setup_wecom():
@@ -2659,7 +2698,12 @@ def gateway_setup():
 
     # ── Post-setup: offer to install/restart gateway ──
     any_configured = any(
-        bool(get_env_value(p["token_var"]))
+        (
+            bool(get_env_value("QQBOT_APP_ID"))
+            and bool(get_env_value("QQBOT_CLIENT_SECRET"))
+        )
+        if p["key"] == "qqbot"
+        else bool(get_env_value(p["token_var"]))
         for p in _PLATFORMS
         if p["key"] != "whatsapp"
     ) or (get_env_value("WHATSAPP_ENABLED") or "").lower() == "true"

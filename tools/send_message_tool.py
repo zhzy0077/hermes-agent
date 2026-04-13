@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 _TELEGRAM_TOPIC_TARGET_RE = re.compile(r"^\s*(-?\d+)(?::(\d+))?\s*$")
 _FEISHU_TARGET_RE = re.compile(r"^\s*((?:oc|ou|on|chat|open)_[-A-Za-z0-9]+)(?::([-A-Za-z0-9_]+))?\s*$")
+_QQBOT_TARGET_RE = re.compile(r"^\s*(c2c|group|guild|dm):([A-Za-z0-9_-]+)\s*$")
+
 _WEIXIN_TARGET_RE = re.compile(r"^\s*((?:wxid|gh|v\d+|wm|wb)_[A-Za-z0-9_-]+|[A-Za-z0-9._-]+@chatroom|filehelper)\s*$")
 # Discord snowflake IDs are numeric, same regex pattern as Telegram topic targets.
 _NUMERIC_TOPIC_RE = _TELEGRAM_TOPIC_TARGET_RE
@@ -160,6 +162,7 @@ def _handle_send(args):
         "wecom": Platform.WECOM,
         "wecom_callback": Platform.WECOM_CALLBACK,
         "weixin": Platform.WEIXIN,
+        "qqbot": Platform.QQBOT,
         "email": Platform.EMAIL,
         "sms": Platform.SMS,
     }
@@ -245,6 +248,10 @@ def _parse_target_ref(platform_name: str, target_ref: str):
         match = _WEIXIN_TARGET_RE.fullmatch(target_ref)
         if match:
             return match.group(1), None, True
+    if platform_name == "qqbot":
+        match = _QQBOT_TARGET_RE.fullmatch(target_ref)
+        if match:
+            return match.group(0), None, True
     if target_ref.lstrip("-").isdigit():
         return target_ref, None, True
     return None, None, False
@@ -426,6 +433,8 @@ async def _send_to_platform(platform, pconfig, chat_id, message, thread_id=None,
             result = await _send_wecom(pconfig.extra, chat_id, chunk)
         elif platform == Platform.BLUEBUBBLES:
             result = await _send_bluebubbles(pconfig.extra, chat_id, chunk)
+        elif platform == Platform.QQBOT:
+            result = await _send_qqbot(pconfig.extra, chat_id, chunk)
         else:
             result = {"error": f"Direct sending not yet implemented for {platform.value}"}
 
@@ -966,6 +975,65 @@ async def _send_bluebubbles(extra, chat_id, message):
             await adapter.disconnect()
     except Exception as e:
         return _error(f"BlueBubbles send failed: {e}")
+
+
+async def _send_qqbot(extra, chat_id, message, media_files=None):
+    """Send via QQ Bot using the adapter's send pipeline."""
+    try:
+        from gateway.platforms.qqbot import (
+            QQBotAdapter,
+            check_qqbot_requirements,
+        )
+
+        if not check_qqbot_requirements():
+            return {"error": "QQBot requirements not met (need aiohttp + httpx)."}
+    except ImportError:
+        return {"error": "QQBot adapter not available."}
+
+    try:
+        from gateway.config import PlatformConfig
+        from gateway.platforms.base import BasePlatformAdapter
+        from pathlib import Path
+
+        pconfig = PlatformConfig(extra=extra)
+        adapter = QQBotAdapter(pconfig)
+        connected = await adapter.connect()
+        if not connected:
+            return _error("QQBot: failed to connect")
+        try:
+            max_len = getattr(QQBotAdapter, "MAX_MESSAGE_LENGTH", 5000)
+            if len(message) > max_len:
+                chunks = BasePlatformAdapter.truncate_message(message, max_len)
+            else:
+                chunks = [message]
+
+            last_result = None
+            for chunk in chunks:
+                if chunk and chunk.strip():
+                    result = await adapter.send(chat_id, chunk)
+                    if not result.success:
+                        return _error(f"QQBot send failed: {result.error}")
+                    last_result = result
+
+            for media_path, _is_voice in media_files or []:
+                ext = Path(media_path).suffix.lower()
+                if ext in {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}:
+                    last_result = await adapter.send_image(chat_id, media_path)
+                else:
+                    last_result = await adapter.send_document(chat_id, media_path)
+                if not last_result.success:
+                    return _error(f"QQBot media send failed: {last_result.error}")
+
+            return {
+                "success": True,
+                "platform": "qqbot",
+                "chat_id": chat_id,
+                "message_id": getattr(last_result, "message_id", None),
+            }
+        finally:
+            await adapter.disconnect()
+    except Exception as e:
+        return _error(f"QQBot send failed: {e}")
 
 
 async def _send_feishu(pconfig, chat_id, message, media_files=None, thread_id=None):

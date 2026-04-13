@@ -66,6 +66,7 @@ class Platform(Enum):
     WECOM_CALLBACK = "wecom_callback"
     WEIXIN = "weixin"
     BLUEBUBBLES = "bluebubbles"
+    QQBOT = "qqbot"
 
 
 @dataclass
@@ -302,6 +303,9 @@ class GatewayConfig:
                 connected.append(platform)
             # BlueBubbles uses extra dict for local server config
             elif platform == Platform.BLUEBUBBLES and config.extra.get("server_url") and config.extra.get("password"):
+                connected.append(platform)
+            # QQBot uses extra dict for app credentials
+            elif platform == Platform.QQBOT and config.extra.get("app_id") and config.extra.get("client_secret"):
                 connected.append(platform)
         return connected
     
@@ -1004,6 +1008,38 @@ def _apply_env_overrides(config: GatewayConfig) -> None:
                 platform=Platform.FEISHU,
                 chat_id=feishu_home,
                 name=os.getenv("FEISHU_HOME_CHANNEL_NAME", "Home"),
+            )
+
+    # QQBot
+    qqbot_app_id = os.getenv("QQBOT_APP_ID")
+    qqbot_client_secret = os.getenv("QQBOT_CLIENT_SECRET")
+    if qqbot_app_id and qqbot_client_secret:
+        if Platform.QQBOT not in config.platforms:
+            config.platforms[Platform.QQBOT] = PlatformConfig()
+        config.platforms[Platform.QQBOT].enabled = True
+        config.platforms[Platform.QQBOT].extra.update({
+            "app_id": qqbot_app_id,
+            "client_secret": qqbot_client_secret,
+        })
+        qqbot_allowed_users = os.getenv("QQBOT_ALLOWED_USERS", "")
+        if qqbot_allowed_users:
+            config.platforms[Platform.QQBOT].extra["allow_from"] = [
+                u.strip() for u in qqbot_allowed_users.split(",") if u.strip()
+            ]
+        qqbot_allow_all = os.getenv("QQBOT_ALLOW_ALL_USERS", "").lower()
+        if qqbot_allow_all in ("true", "1", "yes"):
+            config.platforms[Platform.QQBOT].extra["allow_all_users"] = True
+        qqbot_markdown = os.getenv("QQBOT_MARKDOWN_SUPPORT", "").lower()
+        if qqbot_markdown in ("false", "0", "no"):
+            config.platforms[Platform.QQBOT].extra["markdown_support"] = False
+        else:
+            config.platforms[Platform.QQBOT].extra["markdown_support"] = True
+        qqbot_home = os.getenv("QQBOT_HOME_CHANNEL")
+        if qqbot_home:
+            config.platforms[Platform.QQBOT].home_channel = HomeChannel(
+                platform=Platform.QQBOT,
+                chat_id=qqbot_home,
+                name=os.getenv("QQBOT_HOME_CHANNEL_NAME", "Home"),
             )
 
     # WeCom (Enterprise WeChat)

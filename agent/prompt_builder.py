@@ -364,6 +364,11 @@ PLATFORM_HINTS = {
         "documents. You can also include image URLs in markdown format ![alt](url) and they "
         "will be downloaded and sent as native media when possible."
     ),
+    "qqbot": (
+        "You are on QQ via the Tencent QQ Bot API. Supports C2C, group, and guild messages. "
+        "Markdown formatting is supported. Use typed targets: c2c:<openid>, group:<group_openid>, "
+        "or guild:<channel_id>. Send media via MEDIA:/path/to/file."
+    ),
 }
 
 # ---------------------------------------------------------------------------

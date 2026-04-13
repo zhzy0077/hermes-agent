@@ -1993,6 +1993,12 @@ def _setup_dingtalk():
     _gateway_setup_dingtalk()
 
 
+def _setup_qqbot():
+    """Configure QQ Bot via gateway setup."""
+    from hermes_cli.gateway import _setup_qqbot as _gateway_setup_qqbot
+    _gateway_setup_qqbot()
+
+
 def _setup_feishu():
     """Configure Feishu / Lark via gateway setup."""
     from hermes_cli.gateway import _setup_feishu as _gateway_setup_feishu
@@ -2134,6 +2140,7 @@ _GATEWAY_PLATFORMS = [
     ("Mattermost", "MATTERMOST_TOKEN", _setup_mattermost),
     ("WhatsApp", "WHATSAPP_ENABLED", _setup_whatsapp),
     ("DingTalk", "DINGTALK_CLIENT_ID", _setup_dingtalk),
+    ("QQ Bot", "QQBOT_APP_ID", _setup_qqbot),
     ("Feishu / Lark", "FEISHU_APP_ID", _setup_feishu),
     ("WeCom (Enterprise WeChat)", "WECOM_BOT_ID", _setup_wecom),
     ("WeCom Callback (Self-Built App)", "WECOM_CALLBACK_CORP_ID", _setup_wecom_callback),
@@ -2158,6 +2165,10 @@ def setup_gateway(config: dict):
         is_configured = bool(get_env_value(env_var))
         if name == "Matrix" and not is_configured:
             is_configured = bool(get_env_value("MATRIX_PASSWORD"))
+        if name == "QQ Bot":
+            is_configured = bool(get_env_value("QQBOT_APP_ID")) and bool(
+                get_env_value("QQBOT_CLIENT_SECRET")
+            )
         label = f"{name}  (configured)" if is_configured else name
         items.append(label)
         if is_configured:
@@ -2186,6 +2197,10 @@ def setup_gateway(config: dict):
         or get_env_value("MATRIX_PASSWORD")
         or get_env_value("WHATSAPP_ENABLED")
         or get_env_value("DINGTALK_CLIENT_ID")
+        or (
+            get_env_value("QQBOT_APP_ID")
+            and get_env_value("QQBOT_CLIENT_SECRET")
+        )
         or get_env_value("FEISHU_APP_ID")
         or get_env_value("WECOM_BOT_ID")
         or get_env_value("WEIXIN_ACCOUNT_ID")
