@@ -143,6 +143,9 @@ class QQBotAdapter(BasePlatformAdapter):
     """
 
     MAX_MESSAGE_LENGTH = 5000
+    # QQ Bot delivery uses send-only semantics here; we do not implement
+    # edit_message(), so streaming must avoid edit-dependent cursors.
+    SUPPORTS_MESSAGE_EDITING = False
 
     def __init__(self, config: PlatformConfig):
         super().__init__(config, Platform.QQBOT)

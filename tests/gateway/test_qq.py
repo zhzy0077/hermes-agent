@@ -78,6 +78,10 @@ class TestQQBotHelpers:
 
         assert check_qqbot_requirements() is True
 
+    def test_qqbot_does_not_support_message_editing(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch)
+        assert adapter.SUPPORTS_MESSAGE_EDITING is False
+
     def test_format_message_passes_through(self, monkeypatch):
         adapter = _make_adapter(monkeypatch)
         assert adapter.format_message("Hello **world**") == "Hello **world**"
